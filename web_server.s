@@ -8,27 +8,27 @@ _start:
     mov rdi, 2 # AF_INET
     mov rsi, 1 # SOCK_STREAM
     mov rdx, 0
-    syscall
+    syscall #opens the socket
 
-    # bind
+    
 
     mov rbx, rax # fd stored in rbx
     mov rax, 49 # bind
     mov rdi, rbx # fd
     mov rsi, OFFSET data_stuff # &ipv4_sockaddr
     mov rdx, 16 # size
-    syscall
+    syscall # binds to a port
 
-    #listen
+    
     mov rax, 50
     mov rsi, 0
-    syscall
+    syscall #listens on port
 
 start_accept:
 
     xor rdi, rdi
     #accept
-    mov rax, 43 #accept
+    mov rax, 43 #accept connection
     mov rdi, rbx
     mov rsi, 0 #addr = null
     mov rdx, 0 #adderlen = null
@@ -41,15 +41,15 @@ start_accept:
     syscall
 
     cmp rax, 0
-    je child
-    jmp parent
+    je child #child process handles reading and writing
+    jmp parent #parent process closes the connection and continues listening on the port
 
     parent:
     # close client fd
     mov rax, 3
     mov rdi, r12
     syscall
-    jmp start_accept
+    jmp start_accept #jumps to the beginning of the listening loop
 
     child:
 
@@ -70,7 +70,7 @@ start_accept:
     cmp al, 0x50
     je POST
 
-    GET:
+    GET: #This section is called if the client wants to read
     #open
     
     xor rsi, rsi
@@ -83,14 +83,14 @@ start_accept:
     cmp al, 0x20
     je done
     inc r9
-    jmp GET_PATH1
+    jmp GET_PATH1 
 
     done:
     mov byte ptr [r9], 0
     mov rax, 2
     mov rdi, rsi
     mov rsi, 0
-    syscall
+    syscall #above reads the file path the client wishes to read from
 
     #read file contents
     mov rdi, rax
@@ -122,11 +122,11 @@ start_accept:
 
 
 
-    POST:
+    POST: #This section is called if the client wants to write
 
-    #open
     
-    xor rsi, rsi
+    
+    xor rsi, rsi #parses file name
     xor r9, r9
     mov rsi, OFFSET buf
     add rsi, 5
@@ -145,13 +145,13 @@ start_accept:
     mov r8, rsi
     mov rsi, 64|1
     mov rdx, 511
-    syscall
+    syscall#opens file for writing
 
     mov rsi, r8
     xor r9, r9
     mov r9, rax
 
-    GET_DATA:
+    GET_DATA: #extracts data from client request
     mov al, [rsi]
     cmp al, 0x0a
     jne NEXT_CHAR
@@ -171,7 +171,7 @@ start_accept:
     push rsi
 
     xor rdx, rdx
-    length:
+    length: #computes text length
     mov al, [rsi]
     cmp al, 0x00
     je done3
@@ -183,9 +183,9 @@ start_accept:
 
     pop rsi
 
-    #write response_2
+    #writes into the file
     mov rax, 1
-    mov rdi, r9
+    mov rdi, r9 #r9 = file fd
     #mov rsi, OFFSET buf2
     syscall
 
